@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>競馬・競輪 予想投稿生成ツール</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap');
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Noto Sans JP', sans-serif; background: #0f0f0f; color: #f0ece4; min-height: 100vh; }
+  .header { background: #1a1a1a; border-bottom: 1px solid #2a2a2a; padding: 20px 24px; display: flex; align-items: center; gap: 12px; }
+  .header-icon { width: 36px; height: 36px; background: linear-gradient(135deg, #c8a96e, #e8c98e); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+  .header h1 { font-size: 16px; font-weight: 700; color: #fff; }
+  .header p { font-size: 12px; color: #888; }
+  .tabs { display: flex; background: #1a1a1a; border-bottom: 1px solid #2a2a2a; }
+  .tab { flex: 1; padding: 14px; text-align: center; font-size: 13px; font-weight: 500; cursor: pointer; color: #888; border-bottom: 2px solid transparent; transition: all 0.2s; }
+  .tab.active { color: #c8a96e; border-bottom-color: #c8a96e; }
+  .tab:hover { color: #fff; }
+  .container { max-width: 720px; margin: 0 auto; padding: 24px; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .form-group { margin-bottom: 16px; }
+  label { display: block; font-size: 12px; color: #aaa; margin-bottom: 6px; font-weight: 500; }
+  input, select, textarea { width: 100%; background: #1a1a1a; border: 1px solid #333; border-radius: 8px; padding: 10px 14px; color: #f0ece4; font-size: 14px; font-family: 'Noto Sans JP', sans-serif; outline: none; transition: border 0.2s; }
+  input:focus, select:focus, textarea:focus { border-color: #c8a96e; }
+  select option { background: #1a1a1a; }
+  textarea { resize: vertical; min-height: 80px; }
+  .btn { width: 100%; padding: 14px; background: #c8a96e; color: #0f0f0f; border: none; border-radius: 8px; font-size: 15px; font-weight: 700; cursor: pointer; font-family: 'Noto Sans JP', sans-serif; transition: background 0.2s; margin-top: 8px; }
+  .btn:hover { background: #e8c98e; }
+  .btn:disabled { background: #555; color: #888; cursor: not-allowed; }
+  .result-box { background: #1a1a1a; border: 1px solid #333; border-radius: 10px; padding: 20px; margin-top: 16px; display: none; }
+  .result-box.show { display: block; }
+  .result-label { font-size: 11px; color: #c8a96e; font-weight: 700; letter-spacing: 2px; margin-bottom: 10px; }
+  .result-content { font-size: 14px; line-height: 1.9; color: #e0dcd4; white-space: pre-wrap; }
+  .copy-btn { margin-top: 12px; padding: 8px 20px; background: transparent; border: 1px solid #c8a96e; color: #c8a96e; border-radius: 6px; font-size: 13px; cursor: pointer; font-family: 'Noto Sans JP', sans-serif; transition: all 0.2s; }
+  .copy-btn:hover { background: #c8a96e; color: #0f0f0f; }
+  .loading { text-align: center; padding: 20px; color: #888; font-size: 14px; display: none; }
+  .loading.show { display: block; }
+  .spinner { display: inline-block; width: 20px; height: 20px; border: 2px solid #333; border-top-color: #c8a96e; border-radius: 50%; animation: spin 0.8s linear infinite; margin-right: 8px; vertical-align: middle; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  @media (max-width: 500px) { .row, .row3 { grid-template-columns: 1fr; } }
+  .section-divider { border: none; border-top: 1px solid #2a2a2a; margin: 20px 0; }
+  .output-tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+  .output-tab { padding: 8px 16px; border-radius: 6px; font-size: 13px; cursor: pointer; border: 1px solid #333; color: #888; background: transparent; font-family: 'Noto Sans JP', sans-serif; transition: all 0.2s; }
+  .output-tab.active { border-color: #c8a96e; color: #c8a96e; }
+  .hint { font-size: 11px; color: #666; margin-top: 6px; line-height: 1.6; }
+  .horse-row { display: grid; grid-template-columns: 80px 1fr 80px; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .mark-label { font-size: 20px; text-align: center; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-icon">🏇</div>
+  <div>
+    <h1>競馬・競輪 予想投稿生成ツール</h1>
+    <p>予想を入力するだけでX・note用の投稿文を自動生成</p>
+  </div>
+</div>
+
+<div class="tabs">
+  <div class="tab active" onclick="switchTab('keiba')">🏇 競馬</div>
+  <div class="tab" onclick="switchTab('keirin')">🚴 競輪</div>
+</div>
+
+<div class="container">
+
+  <!-- 競馬パネル -->
+  <div class="panel active" id="panel-keiba">
+    <div class="form-group">
+      <label>レース情報</label>
+      <div class="row">
+        <input type="text" id="k-racecourse" placeholder="競馬場（例：東京、阪神）" />
+        <input type="text" id="k-race" placeholder="レース名（例：日本ダービー）" />
+      </div>
+    </div>
+    <div class="row">
+      <div class="form-group">
+        <label>距離・コース</label>
+        <input type="text" id="k-course" placeholder="例：芝2400m" />
+      </div>
+      <div class="form-group">
+        <label>開催日</label>
+        <input type="text" id="k-date" placeholder="例：5月25日" />
+      </div>
+    </div>
+
+    <hr class="section-divider">
+
+    <div class="form-group">
+      <label>予想印と馬名</label>
+      <div class="horse-row">
+        <div class="mark-label">◎</div>
+        <input type="text" id="k-hon" placeholder="本命馬名" />
+        <input type="text" id="k-hon-num" placeholder="馬番" />
+      </div>
+      <div class="horse-row">
+        <div class="mark-label">○</div>
+        <input type="text" id="k-tai" placeholder="対抗馬名" />
+        <input type="text" id="k-tai-num" placeholder="馬番" />
+      </div>
+      <div class="horse-row">
+        <div class="mark-label">▲</div>
+        <input type="text" id="k-tan" placeholder="単穴馬名" />
+        <input type="text" id="k-tan-num" placeholder="馬番" />
+      </div>
+      <div class="horse-row">
+        <div class="mark-label">△</div>
+        <input type="text" id="k-ren" placeholder="連下馬名（任意）" />
+        <input type="text" id="k-ren-num" placeholder="馬番" />
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>買い目（任意）</label>
+      <input type="text" id="k-buy" placeholder="例：馬連◎○、三連複◎○▲" />
+    </div>
+
+    <div class="form-group">
+      <label>予想のポイント・コメント</label>
+      <textarea id="k-comment" placeholder="例：◎は前走の末脚が印象的。雨の影響で馬場が重くなるのはプラス。○は好枠を活かせれば上位争い。"></textarea>
+    </div>
+
+    <div class="form-group">
+      <label>投稿スタイル</label>
+      <select id="k-style">
+        <option value="熱量高めで競馬ファンが共感できる">熱量高め・ファン向け</option>
+        <option value="データ・分析重視の">データ・分析重視</option>
+        <option value="初心者にもわかりやすい">初心者向けわかりやすい</option>
+        <option value="シンプルで見やすい">シンプル・見やすい</option>
+      </select>
+    </div>
+
+    <div class="output-tabs">
+      <button class="output-tab active" onclick="selectOutputTab(this, 'keiba')" data-type="both">X＋note両方</button>
+      <button class="output-tab" onclick="selectOutputTab(this, 'keiba')" data-type="x">Xのみ</button>
+      <button class="output-tab" onclick="selectOutputTab(this, 'keiba')" data-type="note">noteのみ</button>
+    </div>
+
+    <button class="btn" onclick="generateKeiba()" id="keiba-btn">🏇 投稿文を生成する</button>
+    <div class="loading" id="keiba-loading"><span class="spinner"></span>AIが予想文を生成中...</div>
+
+    <div class="result-box" id="keiba-x-result">
+      <div class="result-label">X（Twitter）投稿文</div>
+      <div class="result-content" id="keiba-x-output"></div>
+      <button class="copy-btn" onclick="copyResult('keiba-x-output')">📋 コピーする</button>
+    </div>
+    <div class="result-box" id="keiba-note-result">
+      <div class="result-label">note記事</div>
+      <div class="result-content" id="keiba-note-output"></div>
+      <button class="copy-btn" onclick="copyResult('keiba-note-output')">📋 コピーする</button>
+    </div>
+  </div>
+
+  <!-- 競輪パネル -->
+  <div class="panel" id="panel-keirin">
+    <div class="form-group">
+      <label>レース情報</label>
+      <div class="row">
+        <input type="text" id="r-venue" placeholder="競輪場（例：松戸、西武園）" />
+        <input type="text" id="r-race" placeholder="レース名・グレード（例：G1全日本選抜）" />
+      </div>
+    </div>
+    <div class="row">
+      <div class="form-group">
+        <label>開催日</label>
+        <input type="text" id="r-date" placeholder="例：5月25日" />
+      </div>
+      <div class="form-group">
+        <label>レース番号</label>
+        <input type="text" id="r-num" placeholder="例：11R 決勝" />
+      </div>
+    </div>
+
+    <hr class="section-divider">
+
+    <div class="form-group">
+      <label>予想印と選手名</label>
+      <div class="horse-row">
+        <div class="mark-label">◎</div>
+        <input type="text" id="r-hon" placeholder="本命選手名" />
+        <input type="text" id="r-hon-num" placeholder="車番" />
+      </div>
+      <div class="horse-row">
+        <div class="mark-label">○</div>
+        <input type="text" id="r-tai" placeholder="対抗選手名" />
+        <input type="text" id="r-tai-num" placeholder="車番" />
+      </div>
+      <div class="horse-row">
+        <div class="mark-label">▲</div>
+        <input type="text" id="r-tan" placeholder="単穴選手名" />
+        <input type="text" id="r-tan-num" placeholder="車番" />
+      </div>
+      <div class="horse-row">
+        <div class="mark-label">△</div>
+        <input type="text" id="r-ren" placeholder="連下選手名（任意）" />
+        <input type="text" id="r-ren-num" placeholder="車番" />
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>ライン・戦術予想</label>
+      <textarea id="r-line" placeholder="例：南関東ラインが主導権。◎は番手から差し切り狙い。"></textarea>
+    </div>
+
+    <div class="form-group">
+      <label>買い目（任意）</label>
+      <input type="text" id="r-buy" placeholder="例：三連単◎○▲、二車単◎○" />
+    </div>
+
+    <div class="form-group">
+      <label>投稿スタイル</label>
+      <select id="r-style">
+        <option value="熱量高めで競輪ファンが共感できる">熱量高め・ファン向け</option>
+        <option value="戦術・ライン分析重視の">戦術・ライン分析重視</option>
+        <option value="初心者にもわかりやすい">初心者向けわかりやすい</option>
+        <option value="シンプルで見やすい">シンプル・見やすい</option>
+      </select>
+    </div>
+
+    <div class="output-tabs">
+      <button class="output-tab active" onclick="selectOutputTab(this, 'keirin')" data-type="both">X＋note両方</button>
+      <button class="output-tab" onclick="selectOutputTab(this, 'keirin')" data-type="x">Xのみ</button>
+      <button class="output-tab" onclick="selectOutputTab(this, 'keirin')" data-type="note">noteのみ</button>
+    </div>
+
+    <button class="btn" onclick="generateKeirin()" id="keirin-btn">🚴 投稿文を生成する</button>
+    <div class="loading" id="keirin-loading"><span class="spinner"></span>AIが予想文を生成中...</div>
+
+    <div class="result-box" id="keirin-x-result">
+      <div class="result-label">X（Twitter）投稿文</div>
+      <div class="result-content" id="keirin-x-output"></div>
+      <button class="copy-btn" onclick="copyResult('keirin-x-output')">📋 コピーする</button>
+    </div>
+    <div class="result-box" id="keirin-note-result">
+      <div class="result-label">note記事</div>
+      <div class="result-content" id="keirin-note-output"></div>
+      <button class="copy-btn" onclick="copyResult('keirin-note-output')">📋 コピーする</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+let keibaOutputType = 'both';
+let keirinOutputType = 'both';
+
+function switchTab(tab) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelector(`#panel-${tab}`).classList.add('active');
+  event.target.classList.add('active');
+}
+
+function selectOutputTab(el, sport) {
+  el.closest('.output-tabs').querySelectorAll('.output-tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  if (sport === 'keiba') keibaOutputType = el.dataset.type;
+  else keirinOutputType = el.dataset.type;
+}
+
+async function callClaude(prompt) {
+  const response = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: "claude-sonnet-4-20250514",
+      max_tokens: 1000,
+      messages: [{ role: "user", content: prompt }]
+    })
+  });
+  const data = await response.json();
+  return data.content.map(i => i.text || "").join("\n");
+}
+
+async function generateKeiba() {
+  const racecourse = document.getElementById('k-racecourse').value.trim();
+  const race = document.getElementById('k-race').value.trim();
+  if (!racecourse || !race) { alert('競馬場とレース名を入力してください'); return; }
+
+  const info = {
+    racecourse, race,
+    course: document.getElementById('k-course').value,
+    date: document.getElementById('k-date').value,
+    hon: document.getElementById('k-hon').value,
+    honNum: document.getElementById('k-hon-num').value,
+    tai: document.getElementById('k-tai').value,
+    taiNum: document.getElementById('k-tai-num').value,
+    tan: document.getElementById('k-tan').value,
+    tanNum: document.getElementById('k-tan-num').value,
+    ren: document.getElementById('k-ren').value,
+    renNum: document.getElementById('k-ren-num').value,
+    buy: document.getElementById('k-buy').value,
+    comment: document.getElementById('k-comment').value,
+    style: document.getElementById('k-style').value,
+  };
+
+  document.getElementById('keiba-btn').disabled = true;
+  document.getElementById('keiba-loading').classList.add('show');
+  document.getElementById('keiba-x-result').classList.remove('show');
+  document.getElementById('keiba-note-result').classList.remove('show');
+
+  const baseInfo = `
+競馬場：${info.racecourse}　レース名：${info.race}
+コース：${info.course}　開催日：${info.date}
+◎ ${info.hon}（${info.honNum}番）
+○ ${info.tai}（${info.taiNum}番）
+▲ ${info.tan}（${info.tanNum}番）
+${info.ren ? `△ ${info.ren}（${info.renNum}番）` : ''}
+${info.buy ? `買い目：${info.buy}` : ''}
+予想コメント：${info.comment}
+スタイル：${info.style}`;
+
+  try {
+    if (keibaOutputType === 'both' || keibaOutputType === 'x') {
+      const xPrompt = `あなたは競馬予想をXに投稿するプロです。以下の情報をもとに、X（Twitter）の投稿文を作成してください。
+
+${baseInfo}
+
+【条件】
+- 140文字以内に収める
+- 改行を使って見やすくする
+- 競馬ファンが反応しやすい文体
+- 印（◎○▲）を使って予想を見やすく表示
+- ハッシュタグを3〜5個つける（#競馬 #競馬予想 など）
+- 日本語で書く`;
+      const xResult = await callClaude(xPrompt);
+      document.getElementById('keiba-x-output').textContent = xResult;
+      document.getElementById('keiba-x-result').classList.add('show');
+    }
+
+    if (keibaOutputType === 'both' || keibaOutputType === 'note') {
+      const notePrompt = `あなたは競馬予想をnoteに投稿するプロのライターです。以下の情報をもとに、note記事を作成してください。
+
+${baseInfo}
+
+【条件】
+- タイトルをつける
+- 見出しを使って読みやすく構成する
+- レース概要・予想印・買い目・予想理由・まとめの構成で書く
+- 800〜1200文字程度
+- 競馬ファンが楽しめる文体
+- 日本語で書く`;
+      const noteResult = await callClaude(notePrompt);
+      document.getElementById('keiba-note-output').textContent = noteResult;
+      document.getElementById('keiba-note-result').classList.add('show');
+    }
+  } catch(e) {
+    alert('生成に失敗しました。もう一度お試しください。');
+  }
+
+  document.getElementById('keiba-btn').disabled = false;
+  document.getElementById('keiba-loading').classList.remove('show');
+}
+
+async function generateKeirin() {
+  const venue = document.getElementById('r-venue').value.trim();
+  const race = document.getElementById('r-race').value.trim();
+  if (!venue || !race) { alert('競輪場とレース名を入力してください'); return; }
+
+  const info = {
+    venue, race,
+    date: document.getElementById('r-date').value,
+    num: document.getElementById('r-num').value,
+    hon: document.getElementById('r-hon').value,
+    honNum: document.getElementById('r-hon-num').value,
+    tai: document.getElementById('r-tai').value,
+    taiNum: document.getElementById('r-tai-num').value,
+    tan: document.getElementById('r-tan').value,
+    tanNum: document.getElementById('r-tan-num').value,
+    ren: document.getElementById('r-ren').value,
+    renNum: document.getElementById('r-ren-num').value,
+    line: document.getElementById('r-line').value,
+    buy: document.getElementById('r-buy').value,
+    style: document.getElementById('r-style').value,
+  };
+
+  document.getElementById('keirin-btn').disabled = true;
+  document.getElementById('keirin-loading').classList.add('show');
+  document.getElementById('keirin-x-result').classList.remove('show');
+  document.getElementById('keirin-note-result').classList.remove('show');
+
+  const baseInfo = `
+競輪場：${info.venue}　レース：${info.race}
+開催日：${info.date}　${info.num}
+◎ ${info.hon}（${info.honNum}車）
+○ ${info.tai}（${info.taiNum}車）
+▲ ${info.tan}（${info.tanNum}車）
+${info.ren ? `△ ${info.ren}（${info.renNum}車）` : ''}
+ライン・戦術：${info.line}
+${info.buy ? `買い目：${info.buy}` : ''}
+スタイル：${info.style}`;
+
+  try {
+    if (keirinOutputType === 'both' || keirinOutputType === 'x') {
+      const xPrompt = `あなたは競輪予想をXに投稿するプロです。以下の情報をもとに、X（Twitter）の投稿文を作成してください。
+
+${baseInfo}
+
+【条件】
+- 140文字以内に収める
+- 改行を使って見やすくする
+- 競輪ファンが反応しやすい文体
+- 印（◎○▲）を使って予想を見やすく表示
+- ハッシュタグを3〜5個つける（#競輪 #競輪予想 など）
+- 日本語で書く`;
+      const xResult = await callClaude(xPrompt);
+      document.getElementById('keirin-x-output').textContent = xResult;
+      document.getElementById('keirin-x-result').classList.add('show');
+    }
+
+    if (keirinOutputType === 'both' || keirinOutputType === 'note') {
+      const notePrompt = `あなたは競輪予想をnoteに投稿するプロのライターです。以下の情報をもとに、note記事を作成してください。
+
+${baseInfo}
+
+【条件】
+- タイトルをつける
+- 見出しを使って読みやすく構成する
+- レース概要・ライン予想・印・買い目・予想理由・まとめの構成で書く
+- 800〜1200文字程度
+- 競輪ファンが楽しめる文体
+- 日本語で書く`;
+      const noteResult = await callClaude(notePrompt);
+      document.getElementById('keirin-note-output').textContent = noteResult;
+      document.getElementById('keirin-note-result').classList.add('show');
+    }
+  } catch(e) {
+    alert('生成に失敗しました。もう一度お試しください。');
+  }
+
+  document.getElementById('keirin-btn').disabled = false;
+  document.getElementById('keirin-loading').classList.remove('show');
+}
+
+function copyResult(id) {
+  const text = document.getElementById(id).textContent;
+  navigator.clipboard.writeText(text).then(() => alert('コピーしました！'));
+}
+</script>
+</body>
+</html>
